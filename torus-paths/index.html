@@ -1,0 +1,140 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Seeing every path on a torus</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f2f2ec);--soft:light-dark(#5d5d58,#b4b4ab);--panel:light-dark(#ebebe6,#262624);--map:light-dark(#f8f8f4,#30302d);--line:light-dark(#c9c9c2,#4a4a45);--thin:light-dark(#55554f,#a5a59b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Hanken Grotesk',system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:20px max(16px,2.5vw) 48px}h1{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0 0 6px;font-weight:700}p{margin:0;max-width:68ch}
+button,label.t{font:500 16px 'Hanken Grotesk',system-ui,sans-serif;min-height:44px;color:var(--ink);background:var(--bg);border:1.5px solid var(--ink);padding:8px 14px;cursor:pointer;border-radius:0}button:hover,label.t:hover{background:var(--panel)}button:disabled,label.t:has(input:disabled){opacity:.38;cursor:default}button[aria-pressed=true]{background:#ffe500;color:#111}
+:focus-visible{outline:3px solid #2f7bd9;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><meta name="description" content="Cut the doughnut open, and no path can hide."><meta name="author" content="Qasim Mahmood Raja"><link rel="canonical" href="https://qnovus.github.io/seeing-why/torus-paths/"><meta property="og:type" content="website"><meta property="og:title" content="Seeing every path on a torus"><meta property="og:description" content="Cut the doughnut open, and no path can hide."><meta property="og:url" content="https://qnovus.github.io/seeing-why/torus-paths/"><meta property="og:image" content="https://qnovus.github.io/seeing-why/torus-paths/preview.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<style>@font-face{font-family:'Hanken Grotesk';src:url(../lib/hanken-grotesk/hanken-grotesk.woff2);font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2190-2193,U+2212}</style>
+</head><body><main>
+<style>.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 12px}figure{margin:0;background:var(--panel)}figcaption{padding:10px 14px 0;font-size:15px;color:var(--soft)}canvas{display:block;width:100%;touch-action:none;cursor:grab}#mp{cursor:crosshair}#gr{cursor:default;touch-action:auto}@media(max-width:560px){.pics{grid-template-columns:minmax(0,1fr)}}
+#say{font-size:18px;font-weight:600;min-height:3em;max-width:none}</style>
+<h1>Paths on a torus</h1><p>Drag the yellow point. The path of water through it shows up on the doughnut and on the map at the same time.</p>
+<div class="pics"><figure><figcaption>The doughnut: drag to turn it, tap to place the point</figcaption><canvas id="to" tabindex="0" role="img" aria-label="Doughnut in 3D with paths. Arrow keys turn it."></canvas></figure>
+<figure><figcaption>The map: opposite edges are the same line</figcaption><canvas id="mp" tabindex="0" role="img" aria-label="Flat square map of the doughnut. Arrow keys move the point."></canvas></figure></div>
+<p id="say" aria-live="polite"></p>
+<style>.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}label.t{display:inline-flex;align-items:center;gap:8px}label.t input{width:20px;height:20px;accent-color:#111;margin:0}:root[data-theme=dark] label.t input{accent-color:#ffe500}.lean{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0}.lean input{flex:1 1 260px;height:44px;accent-color:#2f7bd9}output{font-weight:600;min-width:9em}</style>
+<div class="row" role="group" aria-label="Which way the water runs"><button id="down" aria-pressed="true">Water runs down</button><button id="round" aria-pressed="false">Quarter turn: water runs round</button></div>
+<div class="row"><button id="drop">Let a drop go</button><button id="brk">Next broken path</button><button id="near">Almost break it</button><button id="walk" aria-pressed="false">Walk round the peak</button><button id="view">Reset view</button></div>
+<div class="lean"><label for="tau"><b>How much it leans</b></label><input id="tau" type="range" min="-34" max="34" step="1" value="24"><output id="tauo" for="tau"></output></div>
+<div class="row"><label class="t"><input type="checkbox" id="thin" checked>All paths</label><label class="t"><input type="checkbox" id="tint" checked>Four families</label><label class="t"><input type="checkbox" id="eight">Eight broken paths</label><label class="t"><input type="checkbox" id="loops">Two loops</label><label class="t"><input type="checkbox" id="water">Moving water</label></div>
+<style>.gr{margin:20px 0 28px}h2{font-size:22px;line-height:1.2;margin:0 0 8px}.try{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px 28px;margin:0;padding:0;list-style:none}.try li{border-top:2px solid var(--ink);padding-top:10px}.try b{display:block}.try button{margin-top:10px}.foot{margin-top:28px;font-size:14px;color:var(--soft)}</style>
+<figure class="gr"><figcaption id="gc">Height of the drop over time. A flat stretch means it waits.</figcaption><canvas id="gr" role="img" aria-label="Graph of height against time along the chosen path"></canvas></figure>
+<h2>Things to try</h2>
+<ul class="try">
+<li><b>Watch a path wait.</b>Almost break it, then look at the graph: the drop stays at the height of the pass for a long time.<br><button data-do="wait">Show me</button></li>
+<li><b>Find the two loops.</b>The two paths out of each pass meet in the valley. One pair goes round the hole, the other round the tube.<br><button data-do="loops">Show me</button></li>
+<li><b>Stand it upright.</b>The paths out of the upper pass now run straight into the lower one. That’s why the torus in Morse homology has to lean.<br><button data-do="up">Show me</button></li>
+<li><b>Lean it by one degree.</b>The paths slide past the lower pass again. They come very close, but they no longer end there.<br><button data-do="one">Show me</button></li>
+<li><b>Give it a quarter turn.</b>Turn every arrow by 90 degrees. Water now runs round at the same height, and only the same four points stand still.<br><button data-do="turn">Show me</button></li>
+<li><b>Run close to a pass.</b>Even here a pass makes the water slow. The nearer it comes, the longer one round takes.<br><button data-do="slow">Show me</button></li>
+</ul>
+<p class="foot">The paths follow minus the gradient of the height on a round torus (radii 1 and 0.44) with the metric it gets from space, computed step by step in your browser. With the quarter turn they follow the Hamiltonian flow of the height for the area form of the surface. The peak has index 2, the passes index 1, the valley index 0. In Alexander Ritter’s lecture notes on Morse homology they are called p, a (upper pass), b (lower pass) and q.</p>
+<p style="margin:14px 0 0"><a href="../" style="color:inherit">More from Seeing why</a></p></main>
+<script>{
+const PI=Math.PI,R=1,r=.44,RED='#e0523a',BLUE='#2f7bd9',GREEN='#1d9a6c',PURP='#8a52c8',YEL='#ffe500',$=i=>document.getElementById(i);
+const m2=x=>((x%(2*PI))+2*PI)%(2*PI),wr=x=>m2(x+PI)-PI,cl=(x,a,b)=>Math.min(b,Math.max(a,x)),NAME={p:'peak',q:'upper pass',w:'lower pass',b:'valley'},CC={p:RED,q:BLUE,w:GREEN,b:PURP};
+const TINT=[[255,214,120],[160,205,255],[186,232,170],[243,180,214]],TN=['yellow','blue','green','pink'],COL=[BLUE,BLUE,BLUE,BLUE,GREEN,GREEN,GREEN,GREEN];
+// ---- the torus leaning by tau, and the flow of minus the gradient of the height
+function mk(tau){const ct=Math.cos(tau),st=Math.sin(tau),up=Math.abs(tau)<1e-9;
+  const h=(u,v)=>(R+r*Math.cos(v))*Math.cos(u)*ct+r*Math.sin(v)*st,ve=(u,v)=>[Math.sin(u)*ct/(R+r*Math.cos(v)),(Math.sin(v)*Math.cos(u)*ct-Math.cos(v)*st)/r];
+  const step=(p,d)=>{const a=ve(p[0],p[1]),b=ve(p[0]+d/2*a[0],p[1]+d/2*a[1]),c=ve(p[0]+d/2*b[0],p[1]+d/2*b[1]),e=ve(p[0]+d*c[0],p[1]+d*c[1]);return[p[0]+d/6*(a[0]+2*b[0]+2*c[0]+e[0]),p[1]+d/6*(a[1]+2*b[1]+2*c[1]+e[1])]};
+  const X=(u,v)=>{const A=R+r*Math.cos(v),x=A*Math.cos(u),z=r*Math.sin(v);return[x*ct+z*st,-x*st+z*ct,A*Math.sin(u)]};
+  const dist=(a,b)=>{const x=X(a[0],a[1]),y=X(b[0],b[1]);return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])},crit={p:[0,tau],q:[0,tau+PI],w:[PI,PI-tau],b:[PI,2*PI-tau]};
+  const run=(p,d,ends,max=3500)=>{const o=[p];for(let i=0;i<max;i++){p=step(p,d);o.push(p);if(ends.some(e=>dist(p,crit[e])<.004))break}return o},T={tau,up,ct,st,h,step,X,dist,crit,run};
+  const go=(k,du,dv,s,e)=>run([crit[k][0]+du,crit[k][1]+dv],.02*s,e),N=1e-3;
+  T.s8=[go('q',0,N,-1,['p']).reverse(),go('q',0,-N,-1,['p']).reverse(),go('q',N,0,1,up?['w']:['b']),go('q',-N,0,1,up?['w']:['b']),up?[]:go('w',N,0,-1,['p']).reverse(),up?[]:go('w',-N,0,-1,['p']).reverse(),go('w',0,N,1,['b']),go('w',0,-N,1,['b'])];
+  T.broken=up?[0,1].flatMap(i=>[2,3].flatMap(j=>[6,7].map(k=>[i,j,k]))):[[0,2],[0,3],[1,2],[1,3],[4,6],[4,7],[5,6],[5,7]];
+  T.path=p=>[...run(p,-.02,['p']).reverse(),...run(p,.02,['b']).slice(1)];
+  const lev=(v,s)=>[s*Math.acos(cl(-r*Math.sin(v)*st/((R+r*Math.cos(v))*ct),-1,1)),v];
+  T.thin=[];for(const s of[1,-1])for(let i=0;i<24;i++)T.thin.push(thinOut(T,T.path(lev((i+.5)/24*2*PI,s)),.05));
+  const zero=A=>{const a=A.at(-2),b=A.at(-1),x=h(a[0],a[1]),y=h(b[0],b[1]);return a[1]+(b[1]-a[1])*x/(x-y||1)},to0=(p,d)=>{const s=h(p[0],p[1])>0?1:-1,A=[p,p];for(let k=0;k<4000&&h(A[1][0],A[1][1])*s>0;k++){A[0]=A[1];A[1]=step(A[1],d*s)}return zero(A)};
+  if(!up){T.vA=m2(to0([1e-5,crit.q[1]],.02));T.vB=m2(to0([PI-1e-5,crit.w[1]],.02));T.D=m2(T.vB-T.vA)}
+  T.reg=(u,v)=>up?-1:(wr(u)>0?0:2)+(m2(to0([u,v],.04)-T.vA)<T.D?0:1);
+  const hc=h(0,tau)-.2;T.cir=[];for(let i=0;i<=144;i++){const f=i/144*2*PI;let a=0,b=1.2;for(let k=0;k<26;k++){const m=(a+b)/2;h(m*Math.cos(f),tau+1.6*m*Math.sin(f))>hc?a=m:b=m}T.cir.push([a*Math.cos(f),tau+1.6*a*Math.sin(f)])}
+  // the quarter turn: every arrow of the downhill flow turned by 90 degrees. The height stays the same, so the paths are closed curves.
+  const tu=(u,v)=>{const A=R+r*Math.cos(v);return[(-r*Math.sin(v)*Math.cos(u)*ct+r*Math.cos(v)*st)/(r*A),Math.sin(u)*ct/r]};T.turn=tu;
+  T.speed=(u,v)=>{const w=tu(u,v);return Math.hypot(w[0]*(R+r*Math.cos(v)),w[1]*r)};
+  T.go=(p,d,unit)=>{const f=q=>{const w=tu(q[0],q[1]),m=unit?1/Math.max(1e-9,T.speed(q[0],q[1])):1;return[w[0]*m,w[1]*m]},a=f(p),b=f([p[0]+d/2*a[0],p[1]+d/2*a[1]]),c=f([p[0]+d/2*b[0],p[1]+d/2*b[1]]),e=f([p[0]+d*c[0],p[1]+d*c[1]]);return[p[0]+d/6*(a[0]+2*b[0]+2*c[0]+e[0]),p[1]+d/6*(a[1]+2*b[1]+2*c[1]+e[1])]};
+  T.orbit=p=>{if(T.speed(p[0],p[1])<2e-3)return{pts:[p,p],tm:[0,Infinity]};const o=[p],tm=[0];let q=p;const d=.012;for(let i=0;i<2500;i++){const v0=T.speed(q[0],q[1]);q=T.go(q,d,true);tm.push(tm.at(-1)+2*d/(v0+T.speed(q[0],q[1])));o.push(q);if(i>12&&dist(q,p)<d){break}}return{pts:o,tm}};
+  let RI=null;Object.defineProperty(T,'rings',{get(){if(RI)return RI;const P=T.path(lev(1.1,1)),H=k=>h(crit[k][0],crit[k][1]),L=(a,b,n)=>Array.from({length:n},(_,i)=>a+(b-a)*(i+.5)/n),at=x=>P.find(q=>h(q[0],q[1])<=x);RI=[];for(const[x,two]of[...L(H('p'),H('q'),6).map(x=>[x,0]),...L(H('q'),H('w'),6).map(x=>[x,1]),...L(H('w'),H('b'),6).map(x=>[x,0])]){const q=at(x);RI.push(T.orbit(q).pts);if(two)RI.push(T.orbit([-q[0],q[1]]).pts)}return RI=RI.map(A=>thinOut(T,A,.05))}});
+  return T}
+function thinOut(T,A,e){const B=[A[0]];for(const p of A)if(T.dist(p,B.at(-1))>e)B.push(p);B.push(A.at(-1));return B}
+const NU=200,NV=88;function regions(T){const G=new Int8Array(NU*NV).fill(-1);if(!T.up)for(let i=0;i<NU/2;i++)for(let j=0;j<NV;j++){const k=T.reg((i+.5)*2*PI/NU,(j+.5)*2*PI/NV);G[i*NV+j]=k;G[(NU-1-i)*NV+j]=k+2}
+  const c=document.createElement('canvas');c.width=NU*2;c.height=NV*4;const x=c.getContext('2d');for(let i=0;i<NU;i++)for(let j=0;j<NV;j++){const k=G[i*NV+j];if(k<0)continue;x.fillStyle=`rgb(${TINT[k]})`;const X=m2(i*2*PI/NU+PI)/(2*PI)*c.width,Y=m2(j*2*PI/NV-T.tau+PI)/(2*PI)*c.height;for(const y of[Y,Y-c.height])x.fillRect(X,y,2.6,4.6)}return{G,c}}
+// ---- state
+const S={tau:24,psi:.35,al:.35,pt:[1.3,1.35],bk:-1,mode:'down',opt:{thin:true,tint:true,eight:false,loops:false,water:false},drop:null,walk:null};
+let T,RG=null,path,pieces,busy=0,dirty=true,regT=0,TH={};const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const theme=()=>{const c=getComputedStyle(document.documentElement),g=n=>{const s=document.createElement('i');s.style.color=`var(--${n})`;document.body.append(s);const v=getComputedStyle(s).color;s.remove();return v};TH={ink:g('ink'),panel:g('panel'),map:g('map'),thin:g('thin'),bg:g('bg')};TH.dark=(TH.bg.match(/[\d.]+/g)||[255])[0]<100;dirty=true};
+let orb=null,W=[];const rnd=T=>{const P=T.thin[Math.random()*T.thin.length|0];return P[(P.length*(.1+.75*Math.random()))|0].slice()};
+function setPath(){if(S.mode==='round'){S.bk=-1;orb=T.orbit(S.pt);pieces=[orb.pts];path=orb.pts;say();dirty=true;return}pieces=S.bk>=0?T.broken[S.bk].map(i=>T.s8[i]):[T.path(S.pt)];path=pieces.flat();say();dirty=true}
+function setTau(d){S.tau=d;T=mk(d*PI/180);RG=null;clearTimeout(regT);regT=setTimeout(()=>{RG=regions(T);dirty=true;say()},140);if(S.bk>=0)S.bk%=8;$('tau').value=d;$('tauo').textContent=d===0?'0°, upright':Math.abs(d)+'° '+(d>0?'towards you':'away from you');setPath()}
+function say(){let s;if(S.mode==='round'){const h=T.h(...S.pt),H=k=>T.h(...T.crit[k]),P=orb.tm.at(-1);$('say').textContent=P===Infinity?'This point stands still. There are four of them: the peak, the two passes and the valley.':`This path goes round the ${h>H('q')?'peak':h<H('w')?'valley':'tube'} and closes up. Its height never changes. One round takes ${P.toFixed(1)}.`;return}if(S.bk>=0)s=T.up?`Upright, broken path ${S.bk+1} of 8: peak → upper pass → lower pass → valley. It breaks twice, and one piece runs from pass to pass.`:`Broken path ${S.bk+1} of 8: peak → ${S.bk<4?'upper':'lower'} pass → valley. In the limit the drop waits at the pass forever.`;
+  else{let b=['q',9];for(const k of['q','w'])for(const p of path){const d=T.dist(p,T.crit[k]);if(d<b[1])b=[k,d]}const f=RG&&!T.up?`This path belongs to the ${TN[T.reg(S.pt[0],S.pt[1])]} family. `:'';s=f+(b[1]<.06?`It passes very close to the ${NAME[b[0]]} and waits there before it goes on.`:`It runs from the peak to the valley and stays ${b[1].toFixed(2)} away from the nearest pass, the ${b[0]==='q'?'upper':'lower'} one.`)}$('say').textContent=s}
+// ---- drawing
+let g;const line=(P,c,w,o=1,ds)=>{if(P.length<2)return;g.globalAlpha=o;g.beginPath();P.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.strokeStyle=c;g.lineWidth=w;g.lineCap=ds?'butt':'round';g.lineJoin='round';g.setLineDash(ds||[]);g.stroke();g.setLineDash([]);g.globalAlpha=1};
+const dot=(q,c,s,o=1)=>{g.globalAlpha=o;g.beginPath();g.arc(q[0],q[1],s,0,7);g.fillStyle=c;g.fill();g.strokeStyle='#111';g.lineWidth=1.5;g.stroke();g.globalAlpha=1};
+const lab=(s,x,y,a='center')=>{g.font='600 14px "Hanken Grotesk",system-ui,sans-serif';g.textAlign=a;g.lineJoin='round';g.strokeStyle=TH.panel;g.lineWidth=5;g.strokeText(s,x,y);g.fillStyle=TH.ink;g.fillText(s,x,y)};
+function fit(id,h){const c=$(id),w=c.clientWidth,d=Math.min(2,devicePixelRatio||1),H=h(w);if(c.width!==Math.round(w*d)||c.height!==Math.round(H*d)){c.width=Math.round(w*d);c.height=Math.round(H*d);c.style.height=H+'px'}g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,H);return[w,H]}
+let V,M;function view(w,H){const c=Math.cos(S.psi),s=Math.sin(S.psi),ca=Math.cos(S.al),sa=Math.sin(S.al),K=w/3.45,cx=w/2,cy=H/2;
+  const cam=([h,F,W])=>{const D=F*c-W*s;return[cx+K*(W*c+F*s),cy-K*(h*ca-D*sa),D*ca+h*sa]},ins=(h,F,W)=>{const z=h*T.st+F*T.ct,x=h*T.ct-F*T.st;return(Math.hypot(x,W)-R)**2+z*z<r*r*.985};
+  return{c,s,ca,sa,K,cx,cy,P:p=>cam(T.X(p[0],p[1])),vis:p=>{const q=T.X(p[0],p[1]);for(let k=0;k<30;k++){const e=.03+k*.1;if(ins(q[0]+e*sa,q[1]+e*ca*c,q[2]-e*ca*s))return false}return true},
+  pick:(sx,sy)=>{const x=(sx-cx)/K,y=(cy-sy)/K;let was=null;const at=d=>{const h=y*ca+d*sa,D=d*ca-y*sa,F=D*c+x*s,W=x*c-D*s;return[h,F,W]};const inn=d=>{const[h,F,W]=at(d),z=h*T.st+F*T.ct,X=h*T.ct-F*T.st;return(Math.hypot(X,W)-R)**2+z*z<r*r};for(let d=1.6;d>-1.6;d-=.02)if(inn(d)){let a=d+.02,b=d;for(let k=0;k<20;k++){const m=(a+b)/2;inn(m)?b=m:a=m}const[h,F,W]=at(b),z=h*T.st+F*T.ct,X=h*T.ct-F*T.st;return[Math.atan2(W,X),Math.atan2(z,Math.hypot(X,W)-R)]}return null}}}
+function surf(st){const nu=NU/st,nv=NV/st,du=2*PI/nu,dv=2*PI/nv,Q=[],P=[];for(let i=0;i<=nu;i++){P.push([]);for(let j=0;j<=nv;j++)P[i].push(V.P([i*du,j*dv]))}
+  const lo=TH.dark?84:132,hi=TH.dark?104:116,ti=S.opt.tint&&RG&&S.mode==='down'?1:0;for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=(i+.5)*du,b=(j+.5)*dv,cb=Math.cos(b),sb=Math.sin(b),nx=cb*Math.cos(a),h=nx*T.ct+sb*T.st,F=-nx*T.st+sb*T.ct,W=cb*Math.sin(a),D=F*V.c-W*V.s,x=W*V.c+F*V.s;if(D*V.ca+h*V.sa<-.03)continue;
+    const l=cl(.52*h+.68*D-.28*x,0,1),k=ti?RG.G[Math.floor((i+.5)*st)*NV+Math.floor((j+.5)*st)]:-1,v=lo+hi*l,f=(TH.dark?.5:.62)+.4*l,t=TINT[k],A=P[i][j],C=P[i+1][j+1];Q.push([(A[2]+C[2])/2,A,P[i+1][j],C,P[i][j+1],t?`rgb(${t.map(z=>z*f|0)})`:`rgb(${v|0},${v|0},${(v-6)|0})`])}
+  Q.sort((a,b)=>a[0]-b[0]);g.lineWidth=.9;for(const[,A,B,C,E,c]of Q){g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.lineTo(C[0],C[1]);g.lineTo(E[0],E[1]);g.closePath();g.fillStyle=g.strokeStyle=c;g.fill();g.stroke()}}
+function on3(A,e,fr,bk){if(A.length<2)return;const B=e?thinOut(T,A,e):A;let c=[],s=null;const fin=()=>{if(c.length>1)(s?fr:bk)?.(c)};for(const p of B){const z=V.vis(p),q=V.P(p);if(s!==null&&z!==s){c.push(q);fin();c=[]}s=z;c.push(q)}fin()}
+const mxy=p=>[M.x+M.w*(.5+wr(p[0])/(2*PI)),M.y+M.w*(.5+wr(p[1]-T.tau)/(2*PI))];
+function onM(A,f){let c=[],l=null;for(const p of A){const q=mxy(p);if(l&&(Math.abs(q[0]-l[0])>M.w/2||Math.abs(q[1]-l[1])>M.w/2)){if(c.length>1)f(c);c=[]}c.push(q);l=q}if(c.length>1)f(c)}
+function edge(A,f){if(A.length<2)return;const B=thinOut(T,A,.03),nr=p=>['q','w','b'].some(k=>T.dist(p,T.crit[k])<.02),on=k=>B.length>2&&B.every(p=>Math.abs(Math.abs(wr(p[k]-(k?T.tau:0)))-PI)<.012||nr(p));
+  if(on(0))for(const x of[M.x,M.x+M.w])onM(B.map(p=>[-PI+1e-9,p[1]]),c=>f(c.map(q=>[x,q[1]])));else if(on(1))for(const y of[M.y,M.y+M.w])onM(B.map(p=>[p[0],T.tau-PI+1e-9]),c=>f(c.map(q=>[q[0],y])));else onM(B,f)}
+const copies=q=>{const o=[];for(const a of[0,1,-1])for(const b of[0,1,-1]){const x=q[0]+a*M.w,y=q[1]+b*M.w;if(x>M.x-1&&x<M.x+M.w+1&&y>M.y-1&&y<M.y+M.w+1)o.push([x,y])}return o};
+const segs=()=>{const o=[];if(S.mode==='round')return o;for(let i=0;i<8;i++){const out=i===2||i===3||i>5;if(S.opt.loops&&out)o.push([i,1]);else if(S.opt.eight)o.push([i,S.opt.loops?.3:1])}return o.sort((a,b)=>a[1]-b[1])};
+function draw(){dirty=false;const RD=S.mode==='round',LN=RD?T.rings:T.thin,mv=performance.now()-busy<160;if(mv)setTimeout(()=>dirty=true,180);const SG=segs(),yF=c=>{line(c,YEL,9);line(c,'#111',2.5)};
+  let[w,H]=fit('to',w=>w);V=view(w,H);surf(mv?2:1);if(S.opt.thin)LN.forEach(A=>on3(A,0,c=>line(c,'#44443f',1.1,.6)));if(S.walk!==null)on3(T.cir,0,c=>line(c,'#111',2.2),c=>line(c,'#111',1.4,.5,[4,5]));
+  for(const[i,o]of SG)on3(T.s8[i],.04,c=>{line(c,'#fff',8,o);line(c,COL[i],4.5,o)},c=>line(c,COL[i],2.4,.6*o,[3,6]));for(const A of pieces)on3(A,.03,yF,c=>line(c,TH.dark?'#ffe500':'#8d7f00',2.4,.75,[6,6]));
+  for(const k in CC){const q=V.P(T.crit[k]);dot(q,CC[k],8.5,V.vis(T.crit[k])?1:.4)}for(const k in CC){const q=V.P(T.crit[k]);k==='p'?lab(NAME[k],q[0],q[1]-15):k==='b'?lab(NAME[k],q[0],q[1]+25):lab(NAME[k],q[0]+13,q[1]+(k==='q'?-6:16),'left')}
+  if(S.opt.water)for(const p of W)if(V.vis(p))dot(V.P(p),RD?'#fff':'#bfe0ff',5);const D=S.drop!==null?dropAt():null,hd=D||(S.bk<0?S.pt:null);if(hd){const q=V.P(hd);dot(q,YEL,10,V.vis(hd)?1:.45)}
+  [w,H]=fit('mp',w=>w);const m=Math.max(58,w*.11);M={x:m,y:Math.max(16,w*.035),w:w-m-Math.max(14,w*.045)};g.fillStyle=TH.map;g.fillRect(M.x,M.y,M.w,M.w);
+  if(S.opt.tint&&RG&&!RD){g.globalAlpha=TH.dark?.55:.85;g.drawImage(RG.c,M.x,M.y,M.w,M.w);g.globalAlpha=1}g.strokeStyle=TH.ink;g.lineWidth=2;g.strokeRect(M.x,M.y,M.w,M.w);const dk=TH.dark&&!(S.opt.tint&&RG&&!T.up&&!RD);
+  if(S.opt.thin)LN.forEach(A=>onM(A,c=>line(c,dk?TH.thin:'#44443f',1.1,.6)));if(S.walk!==null)onM(T.cir,c=>line(c,TH.ink,2.2));
+  for(const[i,o]of SG)edge(T.s8[i],c=>{line(c,'#fff',8,o);line(c,COL[i],4.5,o)});for(const A of pieces)edge(A,yF);
+  if(S.opt.water)for(const p of W)dot(mxy(p),RD?'#fff':'#bfe0ff',5);
+  for(const k in CC)copies(mxy(T.crit[k])).forEach(q=>dot(q,CC[k],8.5));if(hd)dot(mxy(hd),YEL,10);
+  const p=mxy(T.crit.p),yw=mxy(T.crit.w)[1],yb=mxy(T.crit.b)[1];lab('peak',p[0],p[1]-15);lab('upper pass',M.x+M.w/2,M.y+M.w+24);lab('lower',M.x-12,yw,'right');lab('pass',M.x-12,yw+15,'right');lab('valley',M.x-12,yb+5,'right');
+  graph(D)}
+function graph(){const[w,H]=fit('gr',w=>w<560?190:220),x0=w<560?86:104,y=h=>H-26-(h+1.45)/2.9*(H-46);for(const k in CC){const h=T.h(...T.crit[k]);line([[x0,y(h)],[w-14,y(h)]],TH.ink,1,.35,[4,5]);dot([x0-8,y(h)],CC[k],6);g.font='500 14px "Hanken Grotesk",system-ui,sans-serif';g.textAlign='right';g.fillStyle=TH.ink;g.fillText(NAME[k],x0-20,y(h)+5)}
+  if(S.mode==='round'){const P=orb.tm.at(-1),Y=y(T.h(...S.pt)),X=t=>x0+4+(w-22-x0)*t/24;line([[X(0),Y],[X(24),Y]],YEL,7);line([[X(0),Y],[X(24),Y]],TH.dark?YEL:'#111',2.2);if(P>1)for(let t=P;t<24;t+=P)line([[X(t),Y-9],[X(t),Y+9]],TH.ink,2);if(P<22)lab('one round',X(P/2),Y-13);if(S.drop)dot([X((S.drop.i*.02)%24),Y],YEL,8);g.font='500 14px "Hanken Grotesk",system-ui,sans-serif';g.textAlign='right';g.fillStyle=TH.ink;g.fillText('time →',w-14,H-6);return}
+  const gap=pieces.length>1?90:0,n=path.length,tot=Math.max(n,1000)+gap*(pieces.length-1);let a=0;const sx=i=>x0+4+(w-22-x0)*i/tot;let dn=S.drop!==null?S.drop.i:-1;
+  pieces.forEach((A,j)=>{const c=[];for(let i=0;i<A.length;i+=4)c.push([sx(a+i),y(T.h(A[i][0],A[i][1]))]);line(c,YEL,7);line(c,'#111',2.2);if(TH.dark)line(c,YEL,2.2);if(j<pieces.length-1){const h=y(T.h(...A.at(-1)));line([[sx(a+A.length),h],[sx(a+A.length+gap),h]],YEL,4,1,[2,7]);lab('forever',sx(a+A.length+gap/2),h-12)}if(S.drop!==null&&S.drop.j===j){const i=Math.min(A.length-1,dn|0);dot([sx(a+i),y(T.h(A[i][0],A[i][1]))],YEL,8)}a+=A.length+gap});
+  g.font='500 14px "Hanken Grotesk",system-ui,sans-serif';g.textAlign='right';g.fillStyle=TH.ink;g.fillText('time →',w-14,H-6)}
+const dropAt=()=>{if(S.mode==='round'){const P=orb.tm.at(-1);if(P===Infinity)return S.pt;const t=(S.drop.i*.02)%P;let a=0,b=orb.tm.length-1;while(b-a>1){const m=(a+b)>>1;orb.tm[m]<=t?a=m:b=m}const f=(t-orb.tm[a])/(orb.tm[b]-orb.tm[a]),p=orb.pts[a],q=orb.pts[b];return[p[0]+f*(q[0]-p[0]),p[1]+f*(q[1]-p[1])]}const A=pieces[S.drop.j];return A[Math.min(A.length-1,S.drop.i|0)]};
+// ---- actions
+const stop=()=>{S.walk=null;$('walk').setAttribute('aria-pressed','false');S.drop=null},put=p=>{S.bk=-1;S.pt=[wr(p[0]),p[1]];S.drop=null;busy=performance.now();setPath()};
+const setMode=m=>{const ch=S.mode!==m;S.mode=m;const R=m==='round';$('down').setAttribute('aria-pressed',String(!R));$('round').setAttribute('aria-pressed',String(R));for(const k of['brk','walk','tint','eight','loops'])$(k).disabled=R;$('near').textContent=R?'Run close to a pass':'Almost break it';$('gc').textContent=R?'Height of the drop over time. It stays the same, and each mark is one full round.':'Height of the drop over time. A flat stretch means it waits.';if(ch){stop();S.bk=-1;W=[];if(R&&!calm){setOpt('water',true);S.drop={i:0,j:0}}setPath();if(R&&!calm)S.drop={i:0,j:0}}};
+const near=()=>{stop();if(S.mode==='round'){put([.02,T.crit.q[1]+.05]);S.drop={i:0,j:0};return}const A=T.s8[0],p=A.find(q=>T.h(q[0],q[1])<T.h(...T.crit.p)-.4);put([p[0]+.0015,p[1]])};
+const setOpt=(k,v)=>{S.opt[k]=v;if(k==='water')W=[];$(k).checked=v;dirty=true};for(const k of['thin','tint','eight','loops','water'])$(k).onchange=e=>setOpt(k,e.target.checked);
+$('tau').oninput=e=>{stop();busy=performance.now();setTau(+e.target.value)};$('near').onclick=near;$('view').onclick=()=>{S.psi=.35;S.al=.35;dirty=true};
+$('down').onclick=()=>setMode('down');$('round').onclick=()=>setMode('round');$('brk').onclick=()=>{stop();S.bk=(S.bk+1)%8;setPath()};$('drop').onclick=()=>{S.walk=null;$('walk').setAttribute('aria-pressed','false');S.drop={i:0,j:0};dirty=true};
+$('walk').onclick=()=>{const on=S.walk===null;stop();if(on){S.walk=0;$('walk').setAttribute('aria-pressed','true')}dirty=true};
+document.querySelectorAll('[data-do]').forEach(b=>b.onclick=()=>{stop();const d=b.dataset.do;if(d==='turn'||d==='slow'){if(!S.tau)setTau(24);setOpt('thin',true);setMode('round');if(d==='slow')near();else{put([1.3,1.35]);S.drop={i:0,j:0}}}else setMode('down');if(d==='wait'){if(!S.tau)setTau(24);near();S.drop={i:0,j:0}}if(d==='loops'){if(!S.tau)setTau(24);setOpt('loops',true);setOpt('eight',false);setOpt('thin',false);setOpt('tint',false);S.psi=.6}if(d==='up'){setOpt('thin',true);setOpt('loops',true);S.bk=0;setTau(0)}if(d==='one'){setOpt('loops',true);setOpt('thin',false);S.bk=0;setTau(1)}dirty=true;scrollTo({top:0,behavior:calm?'auto':'smooth'})});
+const pos=(e,c)=>{const b=c.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};let dr=null;
+$('to').onpointerdown=e=>{const c=$('to'),q=pos(e,c),h=V.P(S.pt);c.setPointerCapture(e.pointerId);dr={q,l:q,pt:S.bk<0&&V.vis(S.pt)&&Math.hypot(q[0]-h[0],q[1]-h[1])<24,mv:0}};
+$('to').onpointermove=e=>{if(!dr)return;const q=pos(e,$('to'));dr.mv=Math.max(dr.mv,Math.hypot(q[0]-dr.q[0],q[1]-dr.q[1]));if(dr.pt){const p=V.pick(...q);if(p){stop();put(p)}}else if(dr.mv>4){S.psi+=(q[0]-dr.l[0])/V.K;S.al=cl(S.al+(q[1]-dr.l[1])/V.K,-1.5,1.5);busy=performance.now();dirty=true}dr.l=q};
+$('to').onpointerup=e=>{if(dr&&!dr.pt&&dr.mv<=4){const p=V.pick(...dr.q);if(p){stop();put(p)}}dr=null};$('to').onpointercancel=()=>dr=null;
+let md=false;const mp=e=>{const q=pos(e,$('mp'));stop();put([(cl((q[0]-M.x)/M.w,0,1)-.5)*2*PI,(cl((q[1]-M.y)/M.w,0,1)-.5)*2*PI+T.tau])};$('mp').onpointerdown=e=>{$('mp').setPointerCapture(e.pointerId);md=true;mp(e)};$('mp').onpointermove=e=>md&&mp(e);$('mp').onpointerup=$('mp').onpointercancel=()=>md=false;
+const AR={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};$('to').onkeydown=e=>{const a=AR[e.key];if(!a)return;e.preventDefault();S.psi+=a[0]*.1;S.al=cl(S.al+a[1]*.1,-1.5,1.5);busy=performance.now();dirty=true};$('mp').onkeydown=e=>{const a=AR[e.key];if(!a)return;e.preventDefault();stop();put([S.pt[0]+a[0]*.05,S.pt[1]+a[1]*.05])};
+// ---- loop
+let prev=0;const tick=n=>{const dt=Math.min(.05,(n-prev)/1000);prev=n;
+  if(S.walk!==null&&!dr){S.walk=(S.walk+dt/24)%1;const x=S.walk*144,i=x|0,f=x-i,a=T.cir[i],b=T.cir[i+1];put([a[0]+f*(b[0]-a[0]),a[1]+f*(b[1]-a[1])])}
+  if(S.drop){const A=pieces[S.drop.j];if(S.mode==='round'||S.drop.i<A.length-1){S.drop.i+=dt*170;busy=n;dirty=true}}
+  if(S.opt.water){if(W.length<44)while(W.length<44)W.push(rnd(T));const d=dt*1.6;W=W.map(p=>S.mode==='round'?T.go(p,d):T.h(...p)<T.h(...T.crit.b)+.012?rnd(T):T.step(p,d));busy=n;dirty=true}
+  if(dirty)draw();requestAnimationFrame(tick)};
+theme();const H0=self.claude?.hot;H0?.snapshot?.(()=>({tau:S.tau,psi:S.psi,al:S.al,pt:S.pt,bk:S.bk,opt:S.opt,mode:S.mode}));
+const boot=d=>{if(d&&d.pt){Object.assign(S,{psi:d.psi,al:d.al,pt:d.pt,bk:d.bk});for(const k in d.opt)setOpt(k,d.opt[k])}setTau(d?.tau??24);if(d?.mode==='round')setMode('round');requestAnimationFrame(tick)};H0?.ready?H0.ready(boot):boot(H0?.data??{});
+const ro=new ResizeObserver(()=>dirty=true);ro.observe(document.body);const mo=new MutationObserver(theme);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);document.fonts?.ready.then(()=>dirty=true);self.__S=S;
+}</script></body></html>

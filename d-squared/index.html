@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Seeing why ∂² = 0</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<link rel="stylesheet" href="../lib/katex/katex.min.css">
+
+<style>
+:root{color-scheme:light;--panel:#ebebe6;--ink:#111;--soft:#6b6b66}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 'Hanken Grotesk',system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:24px 40px 32px}
+h1{font-size:33px;font-weight:500;line-height:44px;min-height:44px;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:600px minmax(0,1fr);gap:0 51px}
+.right{display:grid;grid-template-rows:242px 92px minmax(0,1fr);gap:14px;height:600px}
+.box{background:var(--panel);position:relative}
+#cap{padding:18px 20px}#cap p{margin:0 0 8px}#cap .katex-display{margin:8px 0}#ttl .katex{line-height:1}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:'Hanken Grotesk',system-ui,sans-serif;font-size:14px;fill:var(--soft)}
+svg .r{font-family:KaTeX_Main,serif;font-size:17px;fill:var(--ink)}svg .m{font-family:KaTeX_Math,serif;font-style:italic;font-size:21px;fill:var(--ink)}
+.lab{position:absolute;left:15px;top:9px;font-size:13px;color:var(--soft)}
+#lam{position:absolute;left:calc(21.77% - 8px);top:calc(61% - 22px);width:calc(56.47% + 16px);height:44px;margin:0;opacity:0;cursor:pointer}
+#lam:focus-visible+svg{outline:2px solid #111}
+#ctl{display:flex;gap:10px;margin-top:18px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border:1.5px solid #111;background:#fff;color:#111;cursor:pointer}
+button:hover{background:#ffe500}button:disabled{opacity:.35;cursor:default;background:#fff}
+button:focus-visible{outline:3px solid #2f7bd9;outline-offset:2px}
+#note{font-size:15px;color:#444;max-width:75ch;margin:18px 0 0}
+body.film{width:1280px;height:720px;overflow:hidden}
+body.film #ctl,body.film #note{display:none}
+@media(max-width:1080px){.grid{grid-template-columns:minmax(0,1fr);gap:14px}.right{height:auto;grid-template-rows:auto auto auto}#cap{min-height:200px}main{padding:18px 16px 28px}h1{font-size:28px}}
+</style><meta name="description" content="Broken paths downhill always come in pairs."><meta name="author" content="Qasim Mahmood Raja"><link rel="canonical" href="https://qnovus.github.io/seeing-why/d-squared/"><meta property="og:type" content="website"><meta property="og:title" content="Seeing why ∂² = 0"><meta property="og:description" content="Broken paths downhill always come in pairs."><meta property="og:url" content="https://qnovus.github.io/seeing-why/d-squared/"><meta property="og:image" content="https://qnovus.github.io/seeing-why/d-squared/preview.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<style>@font-face{font-family:'Hanken Grotesk';src:url(../lib/hanken-grotesk/hanken-grotesk.woff2);font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2190-2193,U+2212}</style>
+</head><body><main>
+<h1 id="ttl">Seeing why ∂² = 0</h1>
+<div class="grid">
+<div class="box"><svg id="main" viewBox="0 0 600 600" role="img" aria-label="Solutions of the moving gradient flow: time runs left to right, the critical points of the first function sit on the left edge and those of the second on the right edge"></svg></div>
+<div class="right">
+<div class="box" id="cap" aria-live="polite"></div>
+<div class="box"><div class="lab" id="modlab"></div><input id="lam" type="range" min="-1" max="1" step="0.001" value="0" aria-label="Position in the one-parameter family"><svg id="mod" viewBox="0 0 549 92"></svg></div>
+<div class="box"><div class="lab" id="diaglab"></div><svg id="diag" viewBox="0 0 549 238"></svg></div>
+</div></div>
+<div id="ctl"><button id="back">Back</button><button id="play">Pause</button><button id="next">Next</button></div>
+<p id="note"></p>
+<p style="margin:14px 0 0;font-size:16px"><a href="../" style="color:#111">More from Seeing why</a></p></main>
+<script src="../lib/katex/katex.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), FILM=document.body.classList.contains('film')||location.hash==='#film';
+if(FILM)document.body.classList.add('film');
+const FI=!$('ttl');
+const tx=s=>s.replace(/\$\$(.+?)\$\$/g,(_,m)=>katex.renderToString(m,{displayMode:true})).replace(/\$(.+?)\$/g,(_,m)=>katex.renderToString(m));
+const RED='#e0523a',BLUE='#2f7bd9',GREEN='#1d9a6c',PURP='#8a52c8',YEL='#ffe500',INK='#111',GREY='#8d8d86',PI=Math.PI;
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), ez=x=>{x=cl(x);return x*x*(3-2*x)}, ramp=(t,a,b)=>ez((t-a)/(b-a));
+const path=(d,s,w,x='')=>`<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${x}/>`;
+const line=(P)=>'M'+P.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L');
+const dot=(x,y,c,r=13,x2='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="#111" stroke-width="1.5" ${x2}/>`;
+const T=(x,y,s,a='middle',c='',st='')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${c}" style="${st}">${s}</text>`;
+const mn=x=>String(x).replace('-','−');
+const arrow=(x1,y1,x2,y2,c,w=4,o=1)=>{const L=Math.hypot(x2-x1,y2-y1)||1,a=(x2-x1)/L,b=(y2-y1)/L,h=Math.min(L,13);return `<g opacity="${o}"><path d="M${x1} ${y1}L${x2-h*.8*a} ${y2-h*.8*b}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><path d="M${x2} ${y2}L${x2-h*a-h*.5*b} ${y2-h*b+h*.5*a}L${x2-h*a+h*.5*b} ${y2-h*b-h*.5*a}Z" fill="${c}"/></g>`};
+function start(V){
+  const S=V.S,capH=S.map(x=>tx(x.cap)),[lo,hi]=V.range;let last=-1;
+  const sx=v=>119.5+310*(v-lo)/(hi-lo);
+  function draw(k,t,man){
+    if(k!==last){$('cap').innerHTML=capH[k];last=k}
+    const p=man??V.sig(k,t),r=V.draw(k,t,p,man!=null);
+    $('main').innerHTML=r.main;$('diag').innerHTML=r.diag;
+    const sv=V.wrap?V.wrap(p):p;
+    $('mod').innerHTML=path('M119.5 56H429.5',INK,1.6)+V.ticks.map(q=>(q.c?dot(sx(q.v),56,q.c,6):path(`M${sx(q.v)} 50v12`,INK,1.6))+T(sx(q.v),82,q.l)).join('')+dot(sx(sv),56,YEL,8.5)+(r.read?T(535,31,r.read,'end','r'):'');
+    $('lam').value=sv;if($('diaglab').textContent!==r.lab)$('diaglab').textContent=r.lab;
+  }
+  $('ttl').innerHTML=tx(V.title);$('modlab').innerHTML=tx(V.modlab);$('note').innerHTML=tx(V.note);
+  Object.assign($('lam'),{min:lo,max:hi,step:(hi-lo)/2000});$('lam').setAttribute('aria-label',V.aria);$('main').setAttribute('aria-label',V.alt);
+  const starts=[];let tot=0;for(const x of S){starts.push(tot);tot+=x.d}
+  window.TOTAL=tot;window.STARTS=starts;
+  window.seek=q=>{let k=S.length-1;while(k>0&&q<starts[k]-1e-9)k--;draw(k,q-starts[k],null)};
+  let k=0,t=0,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,man=null,prev=0;
+  const btn=()=>{$('play').textContent=run?'Pause':'Play';$('back').disabled=k===0;$('next').disabled=k===S.length-1};
+  const go=n=>{k=cl(n,0,S.length-1);t=run?0:S[k].d;man=null;btn();draw(k,t,man)};
+  $('back').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);
+  $('play').onclick=()=>{run=!run;if(run){if(man!=null||t>=S[k].d){t=0;if(k===S.length-1&&man==null)k=0}man=null}btn();draw(k,t,man)};
+  $('lam').oninput=e=>{run=false;if(k<V.first)k=V.first;t=S[k].d;man=+e.target.value;btn();draw(k,t,man)};
+  if(FILM)return window.seek(0);
+  if(!run)t=S[0].d;btn();draw(k,t,man);
+  const tick=n=>{const dt=Math.min(.1,(n-prev)/1000);prev=n;if(run){t+=dt;if(t>=S[k].d){if(k<S.length-1){k++;t=0}else{t=S[k].d;run=false}btn()}draw(k,t,man)}requestAnimationFrame(tick)};
+  requestAnimationFrame(n=>{prev=n;tick(n)});
+}
+/* ---------- exact model ----------
+   f(x,y) = (x^3/3 - x) + (y^3/3 - y).  Downhill flow: x' = 1-x^2, y' = 1-y^2.
+   Critical points: peak p=(-1,-1) index 2, passes q=(1,-1), q'=(-1,1) index 1, valley r=(1,1) index 0.
+   Flow lines p -> r, up to time shift:  x = tanh(s+l), y = tanh(s-l).  l -> +inf breaks at q, l -> -inf at q'. */
+const th=Math.tanh,F1=x=>x*x*x/3-x,f=(x,y)=>F1(x)+F1(y);
+const E=1.45,EL=.62,HS=.56,SC=FI?150:137,CY=FI?290:290,SE=Math.sin(EL),CE=Math.cos(EL),R2=Math.SQRT1_2;
+const P3=(x,y,z=f(x,y))=>[300+SC*(y-x)*R2,CY+SC*((x+y)*R2*SE-z*HS*CE)];
+// the landscape, drawn once: filled cells from back to front with their contour lines
+(()=>{const W=FI?820:600,H=600,K=2.2,c=document.createElement('canvas');c.width=W*K;c.height=H*K;const g=c.getContext('2d');g.scale(K,K);g.translate((W-600)/2,0);
+  const N=116,at=i=>-E+2*E*i/N,poly=(A,fill,st)=>{g.beginPath();A.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fillStyle=fill;g.strokeStyle=st||fill;g.lineWidth=st?1.5:.7;g.stroke();g.fill()};
+  for(let n=0;n<=2*N-2;n++)for(let i=Math.max(0,n-N+1);i<=Math.min(n,N-1);i++){const j=n-i,x=at(i),y=at(j),h=2*E/N,xm=x+h/2,ym=y+h/2,fx=xm*xm-1,fy=ym*ym-1;
+    const L=(.35*(fx-fy)*HS*R2+.9)/Math.hypot(fx*HS,fy*HS,1),z=(f(xm,ym)+1.34)/2.68,v=Math.round(Math.min(255,180+58*z+60*(L-.66)));
+    poly([P3(x,y),P3(x+h,y),P3(x+h,y+h),P3(x,y+h)],`rgb(${v},${v},${v-6})`);
+    const C=[[x,y],[x+h,y],[x+h,y+h],[x,y+h]].map(p=>[...p,f(p[0],p[1])]);
+    for(let k=-7;k<7;k++){const l=(k+.5)*.2,q=[];for(let e=0;e<4;e++){const a=C[e],b=C[(e+1)%4];if((a[2]-l)*(b[2]-l)<0){const u=(l-a[2])/(b[2]-a[2]);q.push(P3(a[0]+u*(b[0]-a[0]),a[1]+u*(b[1]-a[1]),l))}}
+      if(q.length===2){g.beginPath();g.moveTo(...q[0]);g.lineTo(...q[1]);g.strokeStyle='#a3a39a';g.lineWidth=1;g.stroke()}}}
+  const B=-1.6,ed=(a,b)=>{const T=[];for(let i=0;i<=80;i++){const u=-E+2*E*i/80;T.push(a(u))}return T};
+  const e1=ed(u=>P3(E,u)),e2=ed(u=>P3(u,E)),side=(T,A,B1,fl)=>{poly([...T,B1,A],fl);g.beginPath();[A,...T,B1].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.strokeStyle='#111';g.lineWidth=1.5;g.lineJoin='round';g.stroke()};
+  side(e1,P3(E,-E,B),P3(E,E,B),'#c6c6bd');side(e2,P3(-E,E,B),P3(E,E,B),'#b5b5ac');
+  g.beginPath();[...ed(u=>P3(-E,-u)),...ed(u=>P3(u,-E))].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.strokeStyle='#111';g.lineWidth=1.5;g.stroke();
+  const m=$('main');m.style.backgroundImage=`url(${c.toDataURL()})`;m.style.backgroundSize='100% 100%'})();
+const s2l=s=>-Math.atanh(cl(s,-.99999,.99999)),PT=(s,l)=>P3(th(s+l),th(s-l));
+const fl=l=>{const A=[],a=Math.abs(l)+4.2;for(let s=-a;s<=a;s+=.06)A.push(PT(s,l));return[P3(-1,-1),...A,P3(1,1)]};
+const seg=(a,b,u=1)=>{const A=[];for(let i=0;i<=60*u;i++){const v=i/60;A.push(P3(a[0]+v*(b[0]-a[0]),a[1]+v*(b[1]-a[1])))}return A};
+const p_=[-1,-1],q_=[1,-1],q2=[-1,1],r_=[1,1],BR=m=>[...seg(p_,m),...seg(m,r_)];
+const yel=(A,o=1)=>path(line(A),YEL,11,`opacity="${o}"`)+path(line(A),INK,2.8,`opacity="${o}"`);
+const sweep=t=>t<6?1-2*ramp(t,1,5.6):-1+ramp(t,6.6,10);
+const V={title:'Seeing why $\\partial^2=0$',first:2,range:[-1,1],ticks:[{v:-1,l:'breaks at q',c:BLUE},{v:1,l:'breaks at q′',c:GREEN}],
+modlab:'The family of paths from $p$ to $r$: where we are',aria:'Position in the family of paths',alt:'A landscape with a peak p, two passes q and q prime and a valley r, and a path running downhill from p to r',
+note:'The picture is exact. The landscape is the graph of $f(x,y)=\\frac{x^3}{3}-x+\\frac{y^3}{3}-y$, and the paths are $x=\\tanh(s+\\lambda)$, $y=\\tanh(s-\\lambda)$. It is a patch of a surface with four critical points. Drag the dot to move through the family.',
+S:[
+{d:8.5,cap:`<p><b>Why is $\\partial^2=0$?</b> You can watch it happen.</p><p>Here is a peak $p$, two passes $q$ and $q'$, and a valley $r$. Water runs downhill, along $\\dot\\gamma=-\\nabla f(\\gamma)$.</p>`},
+{d:9,cap:`<p>In Morse homology the <b>differential</b> $\\partial$ counts the paths that go down by one index:</p>$$\\partial p=q+q',\\qquad\\partial q=r,\\qquad\\partial q'=r.$$<p>So $\\partial^2p=2r$, which is $0$ mod 2. Two ways down by two steps, and they cancel. Coincidence?</p>`},
+{d:7.6,cap:`<p>From $p$ straight down to $r$ the index drops by two. These paths are not isolated. They come in a <b>one-parameter family</b>.</p>`},
+{d:7.4,cap:`<p>Push the path to one side. It comes closer and closer to the pass $q$ and spends more and more time there.</p><p>In the limit it <b>breaks</b> into two paths: from $p$ to $q$, then from $q$ to $r$.</p>`},
+{d:7,cap:`<p>Push it to the other side, and it breaks at the other pass: from $p$ to $q'$, then from $q'$ to $r$.</p>`},
+{d:12,cap:`<p>In general (closed manifold, Morse–Smale, index $x$ = index $z+2$) the paths from $x$ to $z$, together with the broken ones, form a compact 1-manifold $\\overline{\\mathcal M}(x,z)$: intervals and loops. Its ends are exactly the broken paths:</p>$$\\#\\,\\partial\\overline{\\mathcal M}(x,z)=\\langle\\partial^2x,z\\rangle.$$<p>Every interval has two ends, so this is 0 mod 2.</p>`}],
+sig:(k,t)=>k<2?0:k===2?.8*Math.sin(2*PI*ramp(t,.5,6.9)):k===3?-ramp(t,.8,5):k===4?-1+2*ramp(t,.5,4.8):sweep(t),
+draw(k,t,sg,man){
+  let g='';const show=k>=2||man;
+  if(k===0){for(const[l,o]of[[0,0],[1.1,.5],[-1.1,.25],[2.6,.1],[-2.6,.7],[.45,.8],[-.45,.45]]){const A=fl(l),T=2*Math.abs(l)+7.5;g+=path(line(A),'#77776f',1.3,'stroke-dasharray="1 5"');
+    for(const z of[0,.5]){const s=((t*1.25/T*1.0+o+z)%1)*T-T/2,a=Math.min(1,(T/2-Math.abs(s))*1.2),q=PT(s,l);g+=`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="9" fill="${YEL}" stroke="#111" stroke-width="1.5" opacity="${a.toFixed(2)}"/>`}}}
+  const u1=k===1?ramp(t,.6,3.2):0,u2=k===1?ramp(t,3.6,6.2):0;
+  if(k===1&&!man){const w=(m,c,u)=>{const A=BR(m),n=Math.round(u*(A.length-1));if(n>1)g+=path(line(A.slice(0,n+1)),'#fff',10)+path(line(A.slice(0,n+1)),c,6)};w(q_,BLUE,u1);w(q2,GREEN,u2)}
+  if(show){
+    for(const q of[-.92,-.7,-.4,0,.4,.7,.92])g+=path(line(fl(s2l(q))),'#77776f',1.3,'stroke-dasharray="1 5"');
+    const e=ramp(Math.abs(sg),.975,.999),A=fl(s2l(sg)),B=BR(sg<0?q_:q2),c=sg<0?BLUE:GREEN;
+    if(e<1)g+=yel(A,1-e);if(e>0)g+=path(line(B),'#fff',10,`opacity="${e}"`)+path(line(B),c,6,`opacity="${e}"`)}
+  const D=(a,c)=>{const q=P3(a[0],a[1]);return dot(q[0],q[1],c,FI?13:11)},L=(a,dx,dy,w,m,i,an)=>{const q=P3(a[0],a[1]);return FI?T(q[0]+dx,q[1]+dy,w,an,'','font-size:26px;fill:#111;font-weight:500'):T(q[0]+dx,q[1]+dy-8,m,an,'m')+T(q[0]+dx,q[1]+dy+13,'index '+i,an,'','font-size:15px;fill:#4a4a45')};
+g+=D(p_,RED)+D(q_,BLUE)+D(q2,GREEN)+D(r_,PURP)+L(p_,0,FI?-31:-44,'peak','p',2,'middle')+L(q_,FI?-24:-30,FI?-40:-42,'pass','q',1,'end')+L(q2,FI?24:30,FI?-40:-42,'pass','q′',1,'start')+L(r_,FI?52:58,FI?72:72,'valley','r',0,'start');
+  const bl=sg<0?BLUE:GREEN,br=show&&Math.abs(sg)>.99;let d='',lab='';
+  if(FI){const x=v=>274.5+190*v,both=k===1,o=k===0?0:1;
+    d=`<g opacity="${o}">`+T(274.5,52,'each point is one path from peak to valley','middle','','font-size:21px;fill:#111')+path(`M${x(-1)} 112H${x(1)}`,INK,3)+dot(x(-1),112,both&&u1>.9||br&&sg<0?BLUE:'#fff',both||br&&sg<0?14:11)+dot(x(1),112,both&&u2>.9||br&&sg>0?GREEN:'#fff',both||br&&sg>0?14:11)+
+     T(x(-1)-40,162,'breaks at','start','','font-size:19px')+T(x(-1)-40,186,'the left pass','start','','font-size:19px')+T(x(1)+40,162,'breaks at','end','','font-size:19px')+T(x(1)+40,186,'the right pass','end','','font-size:19px')+(show?dot(x(sg),112,br?bl:YEL,14):'')+'</g>'+(k===0?T(274.5,122,'At a pass the slope is zero. The water almost stops.','middle','','font-size:21px;fill:#111'):'');
+  }else{lab='Speed squared along the path, over time';const l=show?s2l(sg):0,gx=s=>274.5+26*s,b=192,S2=u=>(1-th(u)**2)**2;
+    if(show){const Q=[];for(let s=-9;s<=9.001;s+=.05)Q.push([gx(s),b-62*((br&&Math.abs(sg)>.9999?0:S2(s+l)+S2(s-l)))]);
+      d=`<path d="${line(Q)}L${gx(9)} ${b}L${gx(-9)} ${b}Z" fill="${YEL}"/>`+path(line(Q),INK,2)+path(`M${gx(-9)} ${b}H${gx(9)}`,INK,1.4)+T(274.5,218,br?'one step long ago, one step far ahead':Math.abs(l)>1.4?'a step down, a wait at the pass, a step down':'one run down')}
+    else{lab='The steps that the differential counts';const A=(x1,y1,x2,y2,c,u)=>arrow(x1,y1,x2,y2,u>.5?c:'#b9b9b1',4),M=(x,y,c,t,dx)=>dot(x,y,c,11)+T(x+dx,y+7,t,dx<0?'end':'start','m');
+      d=A(262,66,187,118,BLUE,u1*2)+A(187,142,262,194,BLUE,u1)+A(287,66,362,118,GREEN,u2*2)+A(362,142,287,194,GREEN,u2)+M(274.5,54,RED,'p',22)+M(174,130,BLUE,'q',-22)+M(375,130,GREEN,'q′',22)+M(274.5,206,PURP,'r',22)}}
+  return{main:g,diag:d,lab,read:''};
+}};
+start(V);
+}
+</script></body></html>

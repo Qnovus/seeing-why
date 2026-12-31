@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Seeing why random tilings freeze</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#111;font:17px/1.5 'Hanken Grotesk',system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:20px 32px 30px;position:relative}
+#c{min-height:150px;display:flex;flex-direction:column;justify-content:center}
+#c div{font-size:33px;line-height:1.22;font-weight:500;text-wrap:balance}#c.q div{font-size:40px;line-height:1.14;font-weight:700}
+#c small{font-size:23px;line-height:1.3;color:#666;margin-top:6px}
+canvas{display:block;width:100%;aspect-ratio:1;background:#ebebe6}
+#rd{font-size:20px}#h{font-size:17px;color:#8a8a84}.row{display:flex;justify-content:space-between;margin-top:6px}
+#ctl{display:flex;gap:12px;align-items:center;margin-top:14px}input{flex:1;height:44px;accent-color:#111;min-width:0}
+button{font:inherit;min-height:44px;padding:0 18px;border:1.5px solid #111;background:#fff;color:#111;cursor:pointer}button:hover{background:#ffe500}button:focus-visible,input:focus-visible{outline:3px solid #2f7bd9;outline-offset:2px}
+body.film{width:720px;height:900px;overflow:hidden}body.film #ctl,body.film #note{display:none}
+body.film main{padding:20px 32px 0}body.film #c{height:170px;min-height:0;margin-bottom:14px}
+#note{margin-top:16px;color:#444;font-size:16px}
+@media(max-width:560px){main{padding:14px 16px 24px}#c div{font-size:25px}#c.q div{font-size:29px}#c small{font-size:18px}}
+</style><meta name="description" content="Tile a floor at random. The corners are not random at all."><meta name="author" content="Qasim Mahmood Raja"><link rel="canonical" href="https://qnovus.github.io/seeing-why/random-tilings/"><meta property="og:type" content="website"><meta property="og:title" content="Seeing why random tilings freeze"><meta property="og:description" content="Tile a floor at random. The corners are not random at all."><meta property="og:url" content="https://qnovus.github.io/seeing-why/random-tilings/"><meta property="og:image" content="https://qnovus.github.io/seeing-why/random-tilings/preview.png?v=2"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<style>@font-face{font-family:'Hanken Grotesk';src:url(../lib/hanken-grotesk/hanken-grotesk.woff2);font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2190-2193,U+2212}</style>
+</head><body><main>
+<div id="c" aria-live="polite"></div>
+<canvas id="cv" width="1312" height="1312" role="img" aria-label="A random domino tiling of a diamond-shaped floor, coloured by the direction in which each domino moves"></canvas>
+<div class="row"><span id="rd"></span><span id="h">@QasimMP</span></div>
+<div id="ctl"><button id="pl">Pause</button><input id="sl" type="range" min="1" max="110" step="0.02" value="1" aria-label="Size of the floor"></div>
+<p id="note">Every floor here is a uniformly random tiling: each possible tiling is equally likely. It is made by domino shuffling (Elkies, Kuperberg, Larsen, Propp). The dashed circle has radius n/√2, where 2n is the width of the floor in squares. That the random region tends to this circle is the arctic circle theorem (Jockusch, Propp, Shor). Drag the slider to grow the floor.</p>
+<p style="margin:14px 0 0;font-size:16px"><a href="../" style="color:#111">More from Seeing why</a></p></main><script>
+{
+// Uniform random domino tilings of Aztec diamonds by domino shuffling (Elkies, Kuperberg, Larsen, Propp).
+// Cells have integer lower-left corners (x,y); order n is the set with |x+1/2|+|y+1/2| <= n.
+// A domino is [x,y,t]: t=0 N (up), 1 S (down) are flat on (x,y),(x+1,y); t=2 E (right), 3 W (left) are upright on (x,y),(x,y+1).
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const DX=[0,0,1,-1],DY=[1,-1,0,0];
+function grow(n,D,rand){ // order n (tiling D) -> order n+1
+  const key=(x,y)=>(x+400)*1000+y+400,at=new Map();D.forEach((d,i)=>at.set(key(d[0],d[1])*4+d[2],i));
+  const dead=new Set();
+  D.forEach((d,i)=>{if(d[2]===0){const j=at.get(key(d[0],d[1]+1)*4+1);if(j!==undefined){dead.add(i);dead.add(j)}}
+    if(d[2]===2){const j=at.get(key(d[0]+1,d[1])*4+3);if(j!==undefined){dead.add(i);dead.add(j)}}});
+  const keep=D.filter((_,i)=>!dead.has(i)),moved=keep.map(d=>[d[0]+DX[d[2]],d[1]+DY[d[2]],d[2]]),full=new Set();
+  for(const d of moved){full.add(key(d[0],d[1]));full.add(d[2]<2?key(d[0]+1,d[1]):key(d[0],d[1]+1))}
+  const m=n+1,born=[];
+  for(let y=m-1;y>=-m;y--){const w=Math.round(m-Math.abs(y+.5)+.5);for(let x=-w;x<w;x++){if(full.has(key(x,y)))continue;
+    if(rand()<.5)born.push([x,y,0],[x,y-1,1]);else born.push([x,y-1,3],[x+1,y-1,2]);
+    for(const q of[[x,y],[x+1,y],[x,y-1],[x+1,y-1]])full.add(key(...q))}}
+  return{keep,dead:D.filter((_,i)=>dead.has(i)),moved,born,next:[...moved,...born]}}
+function run(N,seed){const r=rng(seed),S=[null];let D=[],st=grow(0,[],r);const steps=[st];D=st.next;S.push(D);for(let n=1;n<N;n++){st=grow(n,D,r);steps.push(st);D=st.next;S.push(D)}return{S,steps}}
+
+const FILM=location.hash==='#film';if(FILM)document.body.classList.add('film');
+const $=i=>document.getElementById(i),N=111,{steps}=run(N,7),COL=['#ffe500','#2f7bd9','#e0523a','#1d9a6c'],cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ez=x=>{x=cl(x);return x*x*(3-2*x)};
+const g=$('cv').getContext('2d');
+// p = n + f: between order n and n+1. View half-width follows p.
+function draw(p,o={}){let n=Math.min(N-1,Math.floor(p+1e-9)),f=p-n;if(o.jump){n=Math.max(1,o.jump-1);f=1}const st=steps[n],W=1312,u=W/2/((o.view||p+(p<6?1.35:1.12))*1.0+(p>=6?p*.04:0));
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,W);g.setTransform(u,0,0,-u,W/2,W/2);
+  const e=Math.min(.045,1.1/u*1),dom=(d,dx,dy,a,s=1)=>{const w=d[2]<2?2:1,h=3-w,x=d[0]+dx,y=d[1]+dy;g.globalAlpha=a*(o.focus===undefined||d[2]===o.focus?1:.16);const ix=w*(1-s)/2,iy=h*(1-s)/2;const b=u<24?0:Math.max(e,.6/u);if(b){g.fillStyle='#111';g.fillRect(x+ix,y+iy,w*s,h*s)}g.fillStyle=COL[d[2]];g.fillRect(x+ix+b,y+iy+b,w*s-2*b,h*s-2*b)};
+  const slow=n<14,a=slow?.3:.15,b=slow?.68:.8,v=ez((f-a)/(b-a));
+  if(n>0){for(const d of st.keep)dom(d,DX[d[2]]*v,DY[d[2]]*v,1);const k=1-ez(f/a);if(k>.01)for(const d of st.dead)dom(d,0,0,k,.35+.65*k)}
+  const c=ez((f-b)/(1-b));if(c>.01)for(const d of st.born)dom(d,0,0,c,.5+.5*c);
+  if(slow&&o.arrows){g.globalAlpha=1;for(const d of st.keep){const x=d[0]+DX[d[2]]*v+(d[2]<2?1:.5),y=d[1]+DY[d[2]]*v+(d[2]<2?.5:1),X=DX[d[2]],Y=DY[d[2]];g.strokeStyle='#111';g.lineWidth=.07;g.beginPath();g.moveTo(x-.24*X,y-.24*Y);g.lineTo(x+.2*X,y+.2*Y);g.stroke();g.fillStyle='#111';g.beginPath();g.moveTo(x+.36*X,y+.36*Y);g.lineTo(x+.12*X-.15*Y,y+.12*Y+.15*X);g.lineTo(x+.12*X+.15*Y,y+.12*Y-.15*X);g.fill()}}
+  if(o.circle){g.globalAlpha=o.circle;for(const[w,s]of[[9,'#fff'],[4.5,'#111']]){g.strokeStyle=s;g.lineWidth=w/u;g.setLineDash(s==='#111'?[20/u,13/u]:[]);g.beginPath();g.arc(0,0,p/Math.SQRT2,0,7);g.stroke()}g.setLineDash([])}
+  g.globalAlpha=1;{const m=Math.max(1,Math.floor(p+.35));$('rd').textContent=`${(2*m*(m+1)).toLocaleString('en')} squares`}}
+// all 8 tilings of the board of size 2, found with the same rule
+const EIGHT=(()=>{const m=new Map();for(let s=1;m.size<8&&s<4000;s++){const D=run(2,s).S[2],k=D.map(d=>[d[0],d[1],d[2]<2?0:1].join()).sort().join(';');if(!m.has(k))m.set(k,D)}return[...m.entries()].sort((a,b)=>a[0]<b[0]?-1:1).map(x=>x[1])})();
+function eight(t){const W=1312,u=66;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,W);EIGHT.forEach((D,i)=>{const a=ez((t-.07*i)/.12);if(a<=0)return;g.setTransform(u,0,0,-u,W*(i%4+.5)/4,W*(i<4?.31:.69));g.globalAlpha=a;for(const d of D){const w=d[2]<2?2:1,h=3-w;g.fillStyle='#111';g.fillRect(d[0],d[1],w,h);g.fillStyle='#fff';g.fillRect(d[0]+.045,d[1]+.045,w-.09,h-.09)}});g.globalAlpha=1;$('rd').textContent='12 squares'}
+// the empty board of size 2 (12 squares), one domino on it, and covering it
+const SQ=[];for(let y=-2;y<2;y++)for(let x=-2;x<2;x++)if(Math.abs(x+.5)+Math.abs(y+.5)<=2)SQ.push([x,y]);
+function board(){const W=1312,u=265;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,W);g.setTransform(u,0,0,-u,W/2,W/2);for(const[x,y]of SQ){g.fillStyle='#8d8d86';g.fillRect(x-.008,y-.008,1.016,1.016);g.fillStyle='#fff';g.fillRect(x+.008,y+.008,.984,.984)}$('rd').textContent='12 squares'}
+function tile(x,y,w,h,a,c,nd){if(a<=0)return;const m=.07,k=1+.12*(1-a),X=x+w/2,Y=y+h/2,q=(e,f)=>{const A=(w-2*e)*k,B=(h-2*e)*k;g.fillStyle=f;g.fillRect(X-A/2,Y-B/2,A,B)};g.globalAlpha=a;q(m,'#111');q(m+.022,c);if(nd){g.globalAlpha=1;return}g.strokeStyle='#111';g.lineWidth=.012;g.setLineDash([.06,.05]);g.beginPath();if(w>h){g.moveTo(X,y+m);g.lineTo(X,y+h-m)}else{g.moveTo(x+m,Y);g.lineTo(x+w-m,Y)}g.stroke();g.setLineDash([]);g.globalAlpha=1}
+function one(t){board();const a=ez((t-.08)/.1)*(1-ez((t-.5)/.08)),b=ez((t-.6)/.1);tile(-1,0,2,1,a,'#ffe500');tile(0,-1,1,2,b,'#ffe500')}
+function cover(t){board();EIGHT[2].slice().sort((a,b)=>b[1]-a[1]||a[0]-b[0]).forEach((d,i)=>{const s0=.05+.135*i,a=ez((t-s0)/.08),w=d[2]<2?2:1;tile(d[0],d[1],w,3-w,a,t<s0+.13?'#ffe500':'#fff')})}
+// growing from 4 to 12 squares: two ways, the push, the gaps
+const S0=steps[0].born,S1=steps[1],UU=265;
+function floor(n,a=1){for(let y=-n;y<n;y++)for(let x=-n;x<n;x++)if(Math.abs(x+.5)+Math.abs(y+.5)<=n){g.globalAlpha=a;g.fillStyle='#8d8d86';g.fillRect(x-.008,y-.008,1.016,1.016);g.fillStyle='#fff';g.fillRect(x+.008,y+.008,.984,.984)}g.globalAlpha=1}
+function clear(){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,1312,1312);g.setTransform(UU,0,0,-UU,656,656)}
+function tl(d,v,a,ar){const w=d[2]<2?2:1,h=3-w,X=DX[d[2]],Y=DY[d[2]],x=d[0]+X*v,y=d[1]+Y*v;tile(x,y,w,h,a,COL[d[2]],1);if(ar>0){const cx=x+w/2,cy=y+h/2;g.globalAlpha=ar;g.strokeStyle=g.fillStyle='#111';g.lineWidth=.06;g.beginPath();g.moveTo(cx-.26*X,cy-.26*Y);g.lineTo(cx+.12*X,cy+.12*Y);g.stroke();g.beginPath();g.moveTo(cx+.3*X,cy+.3*Y);g.lineTo(cx+.08*X-.14*Y,cy+.08*Y+.14*X);g.lineTo(cx+.08*X+.14*Y,cy+.08*Y-.14*X);g.fill();g.globalAlpha=1}}
+const sq=n=>$('rd').textContent=n+' squares';
+function four(t){clear();floor(1,ez(t/.12));sq(4)}
+function toss(t){clear();floor(1);const flat=t>.62||Math.floor(t*12)%2===0,a=t<.06?0:1;if(flat){tile(-1,0,2,1,a,'#fff');tile(-1,-1,2,1,a,'#fff')}else{tile(-1,-1,1,2,a,'#fff');tile(0,-1,1,2,a,'#fff')}sq(4)}
+function push(t){clear();floor(2,ez((t-.38)/.12));floor(1);const v=ez((t-.55)/.3);if(v>0){clear();floor(2)}for(const d of S0)tl(d,v,1,ez((t-.05)/.12));sq(t>.42?12:4)}
+function fill(t){clear();floor(2);for(const d of S0)tl(d,1,1,1);const q=[S1.born.slice(0,2),S1.born.slice(2,4)];q.forEach((p,i)=>{const x=Math.min(p[0][0],p[1][0]),y=Math.min(p[0][1],p[1][1]),b=ez((t-.04-.05*i)/.08)*(1-ez((t-.4-.25*i)/.06));if(b>0){g.globalAlpha=b;g.strokeStyle='#111';g.lineWidth=.045;g.setLineDash([.14,.09]);g.strokeRect(x+.04,y+.04,1.92,1.92);g.setLineDash([]);g.globalAlpha=1}
+  const s0=.22+.25*i;if(t>s0){const done=t>s0+.2,k=Math.floor((t-s0)*26)%2;if(done)for(const d of p)tl(d,0,1,ez((t-s0-.2)/.08));else if(k){tile(x,y,2,1,1,'#fff');tile(x,y+1,2,1,1,'#fff')}else{tile(x,y,1,2,1,'#fff');tile(x+1,y,1,2,1,'#fff')}}});sq(12)}
+const lin=(u,a,b)=>a+(b-a)*u, grow2=(u,a,b)=>a*Math.pow(b/a,u);
+const B=[
+ {d:6,q:1,c:'This floor is covered with tiles at random. Why are the corners so tidy?',p:u=>grow2(u,34,64),j:5},
+ {d:6.5,c:'Here is a small empty floor: 12 squares. Each tile covers two of them.',fn:one,p:u=>2},
+ {d:6.5,c:'Cover it all: every square exactly once. No gaps, no overlaps.',fn:cover,p:u=>2},
+ {d:7,c:'This floor has 8 ways. “Random” means: each way is equally likely.',p:u=>2,eight:1},
+ {d:5.5,c:'A big floor has too many ways to list. So we grow one, from 4 squares.',fn:four,p:u=>1},
+ {d:5.5,c:'Two tiles fit, in 2 ways. A coin toss picks one.',fn:toss,p:u=>1},
+ {d:7.5,c:'To make the floor bigger, push them apart. The arrows show where each one goes.',fn:push,p:u=>2},
+ {d:7,c:'Two gaps open. Two new tiles go into each, by coin toss.',fn:fill,p:u=>2},
+ {d:6.5,c:'Now push all of them again, and fill the gaps. And again.',s:'yellow goes up, blue down, red right, green left',p:u=>lin(u,2.02,5),o:{arrows:1,view:6.3}},
+ {d:7,c:'If two are pushed into each other, we remove both. New ones fill the gap.',s:'This keeps each way equally likely.',p:u=>lin(u,5,9),o:{arrows:1,view:10.4}},
+ {d:6.5,c:'At the top, every tile is pushed up. Nothing comes down to hit them.',p:u=>lin(u,9,24),o:{focus:0}},
+ {d:7.5,c:'So the corners stay tidy. On a big floor, the random part fills a <b>circle</b>.',s:'the arctic circle theorem',p:u=>grow2(u,24,109.9),oc:1,j:5}];
+let t0=0;for(const b of B){b.t0=t0;t0+=b.d}const TOTAL=t0;window.TOTAL=TOTAL;window.BE=B.map(b=>b.t0);
+let last=-1;const seek=window.seek=t=>{let i=B.length-1;while(i>0&&t<B[i].t0-1e-9)i--;const b=B[i];if(i!==last){$('c').innerHTML='<div>'+b.c+'</div>'+(b.s?'<small>'+b.s+'</small>':'');$('c').className=b.q?'q':'';last=i}
+  const lead=b.q?0:.6,rest=b.oc?1.6:.8,u=cl((t-b.t0-lead)/(b.d-lead-rest)),p=b.p(u);if(b.fn){const U=cl((t-b.t0-.6)/(b.d-.6-(b.r||.8)));b.fn(U);if(!FILM)$('sl').value=p;return}if(b.eight){eight(u);if(!FILM)$('sl').value=2;return}const jb=b.j?Math.round(b.p(cl(Math.floor(u*(b.d-lead-rest)*b.j+1e-6)/((b.d-lead-rest)*b.j)))):0;draw(b.j?jb:p,{...b.o,jump:u>=1&&b.j?Math.round(p):jb,view:b.j?jb*1.04+1.2:b.o&&b.o.view,circle:b.oc?ez((u-.72)/.2):0});if(!FILM&&p>=1)$('sl').value=p};
+window.M={steps,draw};
+if(FILM)seek(0);else{let T=0,on=!matchMedia('(prefers-reduced-motion:reduce)').matches,pv=0;const bt=()=>$('pl').textContent=on?'Pause':'Play';bt();seek(on?0:TOTAL-.01);
+  $('pl').onclick=()=>{on=!on;if(on&&T>=TOTAL)T=0;bt()};
+  $('sl').oninput=e=>{on=false;T=TOTAL;bt();last=-1;$('c').className='';$('c').innerHTML='<div>Grow the floor and watch the corners stay tidy.</div>';const p=+e.target.value;draw(p,{arrows:p<14,circle:p>30?1:0,jump:p>24?Math.round(p):0})};
+  const tick=n=>{const d=Math.min(.1,(n-pv)/1000);pv=n;if(on){T+=d;if(T>=TOTAL){T=TOTAL;on=false;bt()}seek(Math.min(T,TOTAL-.001))}requestAnimationFrame(tick)};requestAnimationFrame(n=>{pv=n;tick(n)})}
+}
+</script></body></html>
